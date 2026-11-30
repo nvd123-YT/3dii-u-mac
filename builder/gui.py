@@ -92,7 +92,7 @@ HELP = {
 
 # ---- settings, the PC's drives, and words for what was chosen
 def settings_file():
-    base = os.environ.get('APPDATA') if WIN else os.path.join(os.path.expanduser('~'), '.config')
+    base = os.environ.get('APPDATA') if WIN else os.path.join(os.path.expanduser('~'), 'Library', 'Application Support') if sys.platform == 'darwin' else os.path.join(os.path.expanduser('~'), '.config')
     return os.path.join(base or HERE, APP, 'settings.json')
 
 
