@@ -78,7 +78,7 @@ REPORTING A PROBLEM
 - For a game that goes wrong on the Wii U, say where in the game it happens and what you saw.
 
 
-WHAT STAYS ON YOUR PC
+WHAT STAYS ON YOUR MAC
 
 - The builder works in ~/Library/Application Support/3Dii U Builder.
   It keeps its compiled runtime there for the next game, plus up to 2 GB of each game's compiled code, so building a game again
@@ -96,11 +96,11 @@ WHAT STAYS ON YOUR PC
   shown as it is (the TV's otherwise), and "This game's sound" a start-up sound for that game alone, in place of the one for all games.
 - With a SteamGridDB key (Help page, "Art and sound"; the key is free, on steamgriddb.com under Preferences, API) each game gets a banner for
   its start-up screens from SteamGridDB instead. Its menu icon still uses the game's own framed icon unless you choose a custom one. The builder sends the game's name (and its names in other
-  regions, if SteamGridDB doesn't know this one) and your key there, and nothing else; the key stays in the builder's settings on this PC.
+  regions, if SteamGridDB doesn't know this one) and your key there, and nothing else; the key stays in the builder's settings on this Mac.
 - A start-up sound is yours to add (Help page, "Art and sound"): choose a WAV file and every game you build plays it while it starts.
 - Choose two buttons under Overlay shortcut on the Help page, or on the Art and Sound tab in the simple window. The choice applies to new builds.
   With Default selected, click the left stick to open the in-game menu.
-- The builder asks GitHub for the list of its releases, and downloads one from there only when you press "Update".
+- The builder does not install updates in place on macOS; replace the app with the newest DMG. Your user data stays outside the app bundle.
 
 UI and art design by syntcity.
 Virtual Console-style icon design by Walegy: https://github.com/J-Glitch2502/3dii-u/issues/45
