@@ -43,8 +43,11 @@ def build_native_tools():
     for tool in ("clang", "clang++", "git", "python3", "sips", "iconutil", "hdiutil", "codesign"):
         if not shutil.which(tool):
             raise SystemExit(f"Missing {tool}. Install Xcode Command Line Tools and retry.")
-    if not (SDK / "devkitPPC/bin/powerpc-eabi-g++").is_file() or not (SDK / "wut/include").is_dir():
-        raise SystemExit("Missing native devkitPro Wii U SDK. Install devkitPro pacman and the wiiu-dev group.")
+    if (not (SDK / "devkitPPC/bin/powerpc-eabi-g++").is_file()
+            or not (SDK / "wut/include").is_dir()
+            or not (SDK / "wut/lib").is_dir()
+            or not (SDK / "tools/bin/elf2rpl").is_file()):
+        raise SystemExit("Missing native devkitPro Wii U SDK. Install devkitPro pacman, wiiu-dev and wut-tools.")
     checked(["bash", str(ROOT / "tools/macos/build_cafeglsl.sh")])
     checked([sys.executable, str(ROOT / "tools/macos/setup_makerom.py")])
     sys.path.insert(0, str(HERE))
@@ -200,9 +203,12 @@ def package_app():
     import aroma_support
     module = os.environ.get("THREEDII_AROMA_MODULE")
     source = os.environ.get("THREEDII_AROMA_SOURCE")
-    if not module or not source:
-        raise SystemExit("Set THREEDII_AROMA_MODULE and THREEDII_AROMA_SOURCE to include the Aroma update loader and its source.")
-    aroma_support.bundle(resources, module, source)
+    if module and source:
+        aroma_support.bundle(resources, module, source)
+    elif module or source:
+        raise SystemExit("Set both THREEDII_AROMA_MODULE and THREEDII_AROMA_SOURCE, or leave both unset.")
+    else:
+        print("Aroma update-loader add-on not bundled (optional).", flush=True)
     shutil.copy2(ROOT / "LICENSE", resources / "LICENSE.txt")
     shutil.copy2(ROOT / "THIRD_PARTY_LICENSES.md", resources / "THIRD_PARTY_LICENSES.md")
     sys.path.insert(0, str(HERE))
