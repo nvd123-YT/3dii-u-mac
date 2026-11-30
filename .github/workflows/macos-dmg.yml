@@ -1,0 +1,47 @@
+name: Apple Silicon DMG
+
+on:
+  push:
+    branches:
+      - port/macos-native-builder
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-dmg:
+    runs-on: macos-15
+    timeout-minutes: 120
+    env:
+      DEVKITPRO: /opt/devkitpro
+      JOBS: "2"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install devkitPro pacman for macOS
+        run: |
+          curl -fsSL https://github.com/devkitPro/pacman/releases/download/v6.0.2/devkitpro-pacman-installer.pkg -o /tmp/devkitpro-pacman-installer.pkg
+          echo "da74156211cd3d8664ba7fb95544fbc0a2fbef1dd87b1a6bfafb30d2d446cd30  /tmp/devkitpro-pacman-installer.pkg" | shasum -a 256 -c -
+          sudo installer -pkg /tmp/devkitpro-pacman-installer.pkg -target /
+      - name: Install Wii U cross compiler and tools
+        run: sudo dkp-pacman -Syu --noconfirm --needed wiiu-dev wut-tools
+      - name: Verify native SDK
+        run: |
+          /opt/devkitpro/devkitPPC/bin/powerpc-eabi-g++ --version
+          test -d /opt/devkitpro/wut/include
+          test -x /opt/devkitpro/tools/bin/elf2rpl
+      - name: Install Python dependencies
+        run: python -m pip install -r builder/requirements-macos.txt
+      - name: Build the Apple Silicon app and DMG
+        run: python builder/make_app_macos.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 3Dii-U-Builder-macos-arm64
+          path: builder/dist/3Dii-U-Builder-*-macos-arm64.dmg
+          if-no-files-found: error
+          retention-days: 14
