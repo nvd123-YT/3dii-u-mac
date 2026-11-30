@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds the 3DS-to-Wii-U ports on Windows, with no WSL. Run with Windows Python from anywhere:
+"""Builds the 3DS-to-Wii-U ports with native host tools. Run with Python from anywhere:
 
     build3ds.py code <game>            runtime, game code and link: the RPX and game.nm
     build3ds.py shaders <game>         the shader pack
@@ -1227,7 +1227,7 @@ def dispatch(args, prepared=None):
     if not prepared and not os.path.isdir(f'{ROOT}/games/{args.game}'):
         sys.exit(f'no games/{args.game}')
     if not os.path.exists(host_tool('gcc')):
-        sys.exit('no toolchain: run tools/win/install_toolchain.sh once')
+        sys.exit('no Wii U toolchain: install devkitPro wiiu-dev and wut-tools, or run tools/win/install_toolchain.sh on Windows')
     g = Game(args.game, prepared)
     if prepared and re.search(r'_v\d+$', g.name):
         g.upstream_functions = None  # the prepared update supplies its own entry list
