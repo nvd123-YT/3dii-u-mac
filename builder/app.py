@@ -113,7 +113,7 @@ def use_engine(root):
         os.environ.setdefault('THREEDII_BUILD', chosen_build() or work)  # the big build files, pipeline.BUILD
         root = short_path(root, work)
         os.environ.setdefault('THREEDII_DEVKITPRO', os.path.join(root, 'devkitpro').replace('\\', '/'))
-        os.environ.setdefault('THREEDII_SHADERGEN', os.path.join(root, 'bin', 'shadergen.exe'))
+        os.environ.setdefault('THREEDII_SHADERGEN', os.path.join(root, 'bin', 'shadergen' + ('.exe' if os.name == 'nt' else '')))
     os.environ.setdefault('THREEDII_ROOT', root)  # pipeline.py reads these, and the build's own processes inherit them
 
 
