@@ -37,6 +37,12 @@ jobs:
           test -x /opt/devkitpro/tools/bin/elf2rpl
       - name: Install Python dependencies
         run: python -m pip install -r builder/requirements-macos.txt
+      - name: Check Python syntax
+        run: python -m compileall -q builder tools
+      - name: Run synthetic builder self-tests
+        run: python builder/selftest.py
+      - name: Run native builder address tests
+        run: python -m unittest tools.linux.test_native_build
       - name: Build the Apple Silicon app and DMG
         run: python builder/make_app_macos.py
       - uses: actions/upload-artifact@v4
