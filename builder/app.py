@@ -219,8 +219,8 @@ def one_version():
         return False
 
 
-MISSING = ('Some app files are missing.\\n\\nReinstall the complete app from its original ZIP or DMG. Do not copy only the executable or remove files from inside the app bundle.')
-MIXED = ('This app bundle holds parts of two versions.\\n\\nRemove the old app, then copy the complete new app from its original ZIP or DMG. Your games and settings are stored separately and will stay.')
+MISSING = ('Some app files are missing.\n\nReinstall the complete app from its original ZIP or DMG. Do not copy only the executable or remove files from inside the app bundle.')
+MIXED = ('This app bundle holds parts of two versions.\n\nRemove the old app, then copy the complete new app from its original ZIP or DMG. Your games and settings are stored separately and will stay.')
 DAMAGED = ('The downloaded update is damaged, so it was set aside.\n\nStart 3Dii U Builder again: the version you had opens, and can download '
            'the update afresh.')
 
