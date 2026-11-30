@@ -11,11 +11,12 @@ permissions:
 
 jobs:
   build-dmg:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 120
     env:
       DEVKITPRO: /opt/devkitpro
       JOBS: "2"
+      MACOSX_DEPLOYMENT_TARGET: "15.0"
     steps:
       - uses: actions/checkout@v4
         with:
