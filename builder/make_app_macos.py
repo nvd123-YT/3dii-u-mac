@@ -87,6 +87,21 @@ def bundle_engine(destination):
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, target)
 
+    # Ship only the project's learned entrypoint and shader observations, never game dumps.
+    local_games = ROOT / "games"
+    if local_games.is_dir():
+        sys.path.insert(0, str(HERE))
+        import make_app as common
+        for slug in sorted(p.name for p in local_games.iterdir() if p.is_dir()):
+            source = local_games / slug
+            target = engine / "games" / slug
+            functions = source / "functions.txt"
+            if functions.is_file():
+                target.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(functions, target / "functions.txt")
+            if (source / "shader_logs").is_dir():
+                common.bundle_logs(source, target)
+
     sdk_target = engine / "devkitpro"
     sdk_target.mkdir(parents=True, exist_ok=True)
     for folder in ("devkitPPC", "wut", "tools", "portlibs"):
