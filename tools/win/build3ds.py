@@ -65,7 +65,7 @@ DKP = short_sdk_root(os.environ.get('THREEDII_DEVKITPRO') or ('C:/devkitPro/opt/
 BIN = os.environ.get('THREEDII_DEVKITPPC_BIN', DKP + '/devkitPPC/bin/powerpc-eabi-')
 WUT = os.environ.get('THREEDII_WUT') or DKP + '/wut'
 FFL_TRIAL = os.environ.get('THREEDII_FFL_TEST', '').replace('\\\\', '/')
-EXE_SUFFIX = '.exe' if os.name == 'nt' else ''
+EXE_SUFFIX = '' if sys.platform == 'darwin' else '.exe'
 def host_tool(name):
     """Resolve a bundled/overridden tool without assuming Windows executable suffixes."""
     override = os.environ.get('THREEDII_TOOL_' + name.upper().replace('-', '_'))
