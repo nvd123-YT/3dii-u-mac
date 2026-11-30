@@ -27,7 +27,7 @@ ENGINE_DIRS = (
     "third_party/cafeglsl_fallback/macos-arm64", "toolchain/network_ppc", "toolchain/aac_ppc",
 )
 ENGINE_FILES = (
-    "builder/multiplayer-defaults.json",
+    "builder/multiplayer-defaults.json", "builder/compat.json",
     "third_party/cafeglsl_macos/glslcompiler",
     "third_party/3dsrecomp/LICENSE",
 )
