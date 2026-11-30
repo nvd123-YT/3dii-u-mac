@@ -23,7 +23,7 @@ jobs:
           submodules: recursive
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: "3.11"
       - name: Install devkitPro pacman for macOS
         run: |
           curl -fsSL https://github.com/devkitPro/pacman/releases/download/v6.0.2/devkitpro-pacman-installer.pkg -o /tmp/devkitpro-pacman-installer.pkg
