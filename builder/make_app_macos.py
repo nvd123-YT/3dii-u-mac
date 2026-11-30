@@ -196,7 +196,7 @@ def package_app():
     engine = resources / "engine"
     engine_size = bundle_engine(engine)
 
-    readme = (HERE / "app_readme.txt").read_text(encoding="utf-8").replace("{version}", gui.VERSION)
+    readme = (HERE / "app_readme_macos.txt").read_text(encoding="utf-8").replace("{version}", gui.VERSION)
     (resources / "Read me first.txt").write_text(readme, encoding="utf-8")
     shutil.copy2(HERE / "app_notices.txt", resources / "Third-party notices.txt")
     shutil.copy2(HERE / "HOMEBREW_GUIDE.txt", resources / "Homebrew import guide.txt")
