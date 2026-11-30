@@ -233,7 +233,7 @@ def emulator_folders(everywhere=True):
     then (everywhere) any folder a few levels down in Downloads, Desktop and Documents, whatever its name: a portable emulator's user folder,
     or a copy of one. A Miitopia built without them stopped on the console, the files being in such a copy in Downloads (Nov 9)."""
     home = os.path.expanduser('~')
-    base = os.environ.get('APPDATA', '') if WIN else os.path.join(home, '.local', 'share')
+    base = os.environ.get('APPDATA', '') if WIN else os.path.join(home, 'Library', 'Application Support') if sys.platform == 'darwin' else os.path.join(home, '.local', 'share')
     names = ('Azahar', 'Citra', 'Lime3DS') if WIN else ('azahar-emu', 'citra-emu', 'lime3ds-emu')
     found = [p for p in (os.path.join(base, n) for n in names) if dumps.nand_titles(p)]
     if not everywhere:
