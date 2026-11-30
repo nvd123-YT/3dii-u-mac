@@ -47,12 +47,12 @@ pipeline. Use only dumps and console keys you own.
 
 ## Build the app and DMG
 
-The app packager also includes the requested Aroma update loader and its
-corresponding source archive, just like the Windows package. Supply their paths:
+The Aroma update-loader add-on is optional. To include it, set both
+`THREEDII_AROMA_MODULE` and `THREEDII_AROMA_SOURCE` to the built module and
+matching source checkout. Otherwise the standalone builder is packaged without
+that optional Wii U add-on:
 
 ```sh
-export THREEDII_AROMA_MODULE=/path/to/RPXLoadingModule.wms
-export THREEDII_AROMA_SOURCE=/path/to/RPXLoadingModule-source
 python3 builder/make_app_macos.py
 ```
 
