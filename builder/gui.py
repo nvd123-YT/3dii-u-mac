@@ -2201,8 +2201,7 @@ class App(QObject):
                           'Choose the .base.json saved beside the exact full WUP installed on the Wii U.', 'warn')
                 return
         if not self._s['rootOk']:
-            self.tell('The build engine is missing', 'The engine folder next to 3Dii U Builder.exe holds the recompiler and its toolchain. Copy the '
-                                                     'whole 3Dii U Builder folder again, engine folder included.', 'error')
+            self.tell('The build engine is missing', 'The app bundle is missing its recompiler or Wii U toolchain. Reinstall the complete 3Dii U Builder app from its original download.', 'error')
             return
         if self._s['outputFormat'] != 'homebrew' and not otp_ok(self.st.get('otp', '')):
             self.tell('otp.bin is missing', 'Choose your Wii U\'s otp.bin: it should be exactly 1024 bytes.', 'warn')
