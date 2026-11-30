@@ -50,7 +50,7 @@ jobs:
       - name: Verify native macOS tool downloads
         run: |
           python tools/macos/setup_makerom.py
-          python tools/setup_fallback_compiler.py --platform macos-x86_64
+          python tools/setup_fallback_compiler.py --platform macos-arm64
           file builder/bin/makerom
-          file third_party/cafeglsl_fallback/macos-x86_64/bin/glslcompiler
+          file third_party/cafeglsl_fallback/macos-arm64/bin/glslcompiler
           file third_party/cafeglsl_macos/glslcompiler
