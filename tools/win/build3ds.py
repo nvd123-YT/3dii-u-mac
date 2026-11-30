@@ -79,11 +79,13 @@ if os.name == 'nt':
     HOST_CXX = [LLVM + 'clang++.exe', '--target=x86_64-w64-mingw32', '--sysroot=' + MINGW, '-fuse-ld=lld']
     HOST_CLANG = [LLVM + 'clang.exe', '--target=x86_64-w64-mingw32', '--sysroot=' + MINGW]
     HOST_NM = LLVM + 'llvm-nm.exe'
+    HOST_LINK_FLAGS = ['-static']
 else:
     HOST_CXX = [os.environ.get('CXX') or shutil.which('clang++') or 'clang++']
     HOST_CLANG = [os.environ.get('CC') or shutil.which('clang') or 'clang']
     HOST_NM = os.environ.get('NM') or shutil.which('llvm-nm') or shutil.which('nm') or 'nm'
-GLSLC = os.environ.get('THREEDII_GLSLC') or (ROOT + '/third_party/cafeglsl_fallback/' + ('macos-arm64' if platform.machine().lower() in ('arm64', 'aarch64') else 'macos-x86_64') + '/bin/glslcompiler' if sys.platform == 'darwin' else ROOT + '/third_party/cafeglsl/glslcompiler' + EXE_SUFFIX)
+    HOST_LINK_FLAGS = [] if sys.platform == 'darwin' else ['-static']
+GLSLC = os.environ.get('THREEDII_GLSLC') or (ROOT + '/third_party/cafeglsl_macos/glslcompiler' if sys.platform == 'darwin' else ROOT + '/third_party/cafeglsl/glslcompiler' + EXE_SUFFIX)
 CAFEGLSL_PPC = ROOT + '/third_party/cafeglsl_ppc/cafeglsl-1.0.0-rc1-wiiu-ppc'
 FRAGMENT_VARIANTS = 2000
 BELOW_NORMAL = 0x4000
@@ -723,7 +725,7 @@ def build_shadergen(args):
     exe = d + '/shadergen' + EXE_SUFFIX
     objs = [i[2] for i in items]
     if not os.path.exists(exe) or any(os.path.getmtime(o) > os.path.getmtime(exe) for o in objs):
-        r = run(HOST_CXX + ['-static', *objs, '-lpthread', '-o', exe], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
+        r = run(HOST_CXX + HOST_LINK_FLAGS + [*objs, '-lpthread', '-o', exe], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
         if r.returncode:
             sys.exit('shadergen did not link:\n' + r.stdout[-1500:])
     return exe
@@ -939,14 +941,8 @@ def prepare_logs(g, shadergen):
 
 
 def build_shaders(g, args):
-    global GLSLC
-    if not os.path.exists(GLSLC) and sys.platform == 'darwin':
-        sys.path.insert(0, ROOT + '/tools')
-        from setup_fallback_compiler import ensure as ensure_fallback_compiler
-        target = 'macos-arm64' if platform.machine().lower() in ('arm64', 'aarch64') else 'macos-x86_64'
-        GLSLC = str(ensure_fallback_compiler(target))
     if not os.path.exists(GLSLC):
-        sys.exit('no shader compiler: set THREEDII_GLSLC to a working CafeGLSL compiler') 
+        sys.exit('no native CafeGLSL v0.2.0 compiler: run tools/macos/build_cafeglsl.sh on macOS') 
     exe = build_shadergen(args)
     prepare_logs(g, exe)
     os.makedirs(g.shaders, exist_ok=True)
