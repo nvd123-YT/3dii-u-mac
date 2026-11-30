@@ -2058,6 +2058,10 @@ class App(QObject):
 
     def check_update(self, asked):
         """asked: the person pressed Check for updates, so a release that failed to start here before is offered again"""
+        if sys.platform == 'darwin':
+            if asked:
+                self.tell('macOS updates', 'Install updates by downloading the newest 3Dii U Builder DMG and replacing this app. Your games, saves and settings stay in Application Support.', 'info')
+            return
         if self._s['updateState'] in ('downloading', 'unpacking', 'ready', 'restarting'):
             return  # the About line says what is under way
         if self.check_job and self.check_job.is_alive():
@@ -2078,6 +2082,9 @@ class App(QObject):
     @Slot()
     def startUpdate(self):
         """Update, or Try again: the whole update, which also clears a failed mark left on that release"""
+        if sys.platform == 'darwin':
+            self.tell('macOS updates', 'Download and install the newest DMG to update 3Dii U Builder. Your games, saves and settings stay.', 'info')
+            return
         if self._s['updateState'] not in ('available', 'failed') or (self.update_job and self.update_job.is_alive()):
             return
         if not self.release:  # a version made ready before this start, whose restart failed: find its release again
