@@ -12,10 +12,21 @@ FROZEN = getattr(sys, 'frozen', False)
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
+def bundle_root():
+    """The writable-independent resource root for the frozen app on each platform."""
+    executable_dir = os.path.dirname(os.path.abspath(sys.executable))
+    if sys.platform == 'darwin':
+        return os.path.join(os.path.dirname(executable_dir), 'Resources')
+    return executable_dir
+
+
 def find_root():
-    """the build engine: this source tree, the standalone app's own engine/ folder (make_app.py), or else the 3DS-WiiU-Recomp folder it sits in"""
+    """The source tree, a bundled engine, or the repository folder containing this app."""
     if not FROZEN:
         return os.path.dirname(HERE)
+    resources = bundle_root()
+    if os.path.isfile(os.path.join(resources, 'engine', 'tools', 'win', 'build3ds.py')):
+        return os.path.join(resources, 'engine')
     d = os.path.dirname(os.path.abspath(sys.executable))
     if os.path.isfile(os.path.join(d, 'engine', 'tools', 'win', 'build3ds.py')):
         return os.path.join(d, 'engine')
@@ -108,7 +119,7 @@ def chosen_build():
 def use_engine(root):
     """With its own engine the app brings its toolchain too, and builds in a folder of the user's: its own folder may be read-only."""
     if root and os.path.basename(root) == 'engine':
-        base = os.environ.get('LOCALAPPDATA') or os.path.join(os.path.expanduser('~'), '.local', 'share')
+        base = os.environ.get('LOCALAPPDATA') or (os.path.join(os.path.expanduser('~'), 'Library', 'Application Support') if sys.platform == 'darwin' else os.path.join(os.path.expanduser('~'), '.local', 'share'))
         work = os.environ.setdefault('THREEDII_WORK', os.path.join(base, '3Dii U Builder'))
         os.environ.setdefault('THREEDII_BUILD', chosen_build() or work)  # the big build files, pipeline.BUILD
         root = short_path(root, work)
@@ -185,7 +196,7 @@ def unpacked_whole():
     in ways no tester can read. make_app.py writes down how many files the app has; fewer here means some never arrived."""
     if not FROZEN:
         return True
-    app = os.path.dirname(os.path.abspath(sys.executable))
+    app = bundle_root()
     try:
         with open(os.path.join(app, '_internal', 'files.txt')) as f:
             want = int(f.read())
@@ -197,7 +208,7 @@ def unpacked_whole():
 def one_version():
     """A new app unzipped over an older one, or its .exe copied into the old folder, runs the new build steps on the old engine, and fails in
     ways no tester can read (a tester's Bloo Kid 2, 2026-11-11). make_app.py gives the app and its engine the same stamp."""
-    app = os.path.dirname(os.path.abspath(sys.executable))
+    app = bundle_root()
     if not FROZEN or not os.path.isdir(os.path.join(app, 'engine')):
         return True
     try:
