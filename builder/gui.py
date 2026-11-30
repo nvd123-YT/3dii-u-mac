@@ -225,7 +225,7 @@ def fetch_compat(opener=None):
 def private(text):
     """a text to share (an issue on GitHub): the user's own folder named by its variable, not by its path"""
     home = os.path.expanduser('~')
-    return text.replace(home, '%USERPROFILE%') if home and home != '~' else text
+    return text.replace(home, '~' if sys.platform == 'darwin' else '%USERPROFILE%') if home and home != '~' else text
 
 
 def emulator_folders(everywhere=True):
