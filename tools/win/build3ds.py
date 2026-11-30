@@ -19,7 +19,6 @@ Game and runtime objects came out byte-identical to the ones WSL's copy of the s
 import argparse
 import ctypes
 import functools
-import platform
 import glob
 import hashlib
 import json
@@ -127,39 +126,6 @@ MIN_FREE_MB = 2500
 
 os.environ['DEVKITPRO'] = DKP
 os.environ['DEVKITPPC'] = DKP + '/devkitPPC'
-os.environ['PATH'] = DKP + '/devkitPPC/bin;' + DKP + '/tools/bin;' + os.environ['PATH']
-# The tools a build runs pick the fragment states to compile ahead in the order Python's sets hand them over (tools/tev_to_log.py), and a
-# new hash seed on every run made every build from the source pick others: 4511, 4517 and 4480 states for NSMB2 from the same logs. The
-# standalone app's Python has its seed fixed at 0, so with the same here a build from the source makes the list the app makes.
-# shortcut: the picks still ride on the seed; order them by content there once every game's list may change at the same time.
-os.environ['PYTHONHASHSEED'] = '0'
-# A game is built without what only measures it: the clock reads behind the log's five-second lines, those lines, and the network console
-# (rt.h's kMeasure). THREEDII_MEASURE in the environment builds with them, for the checks in Cemu (check_ports.py --measure): the runtime
-# and the game then have folders of their own (rt_measure, build_measure/), so the two kinds never mix, and nothing built that way is
-# packed for a console.
-MEASURE = bool(os.environ.get('THREEDII_MEASURE'))
-# THREEDII_MEASURE=console: packed all the same, for profiling a game on a console over the network (tools/console_watch.py, "test profile");
-# asked for by name only (tools/win/builder_measuring.bat). Slower than a normal build: not for playing.
-MEASURE_CONSOLE = os.environ.get('THREEDII_MEASURE') == 'console'
-
-
-class MemoryStatus(ctypes.Structure):
-    _fields_ = [('length', ctypes.c_ulong), ('load', ctypes.c_ulong), ('total', ctypes.c_ulonglong), ('avail', ctypes.c_ulonglong),
-                ('total_page', ctypes.c_ulonglong), ('avail_page', ctypes.c_ulonglong), ('total_virtual', ctypes.c_ulonglong),
-                ('avail_virtual', ctypes.c_ulonglong), ('avail_extended', ctypes.c_ulonglong)]
-
-
-def free_mb():
-    m = MemoryStatus()
-    m.length = ctypes.sizeof(m)
-    ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m))
-    return m.avail >> 20
-
-
-def run(argv, **kw):
-    return subprocess.run(argv, **({'creationflags': BELOW_NORMAL} if os.name == 'nt' else {}), **kw)
-
-
 context = threading.local()  # what a thread's output belongs to (pipeline.py makes shaders alongside the code); run_jobs' workers take their caller's
 
 
@@ -1083,7 +1049,7 @@ def host_build(g, args):
     # clang 23's optimiser never finishes on the odd generated file (Miracle Mask's code_040: over 15 minutes at -O1, 2 s at -O0), and this build is only the reference
     pruned = prune_generated_objects(obj_dir, items)
     compile_all(items, args.jobs, 'game code for the PC', timeout=240, fallback=['-O0'])
-    exe = f'{obj_dir}/{g.name}.exe'
+    exe = f'{obj_dir}/{g.name}' + EXE_SUFFIX
     objs = [f'{rt}/{obj_name(s)}' for s in runtime_sources(host=True)] + [item[2] for item in items]
     rsp = f'{obj_dir}/link.rsp'
     link_inputs = '\n'.join('"' + o.replace('\\', '/') + '"' for o in objs)
