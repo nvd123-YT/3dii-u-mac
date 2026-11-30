@@ -588,7 +588,7 @@ def build(a):
         made, left = shaderlogs.restore(g.dir + '/shader_logs')
         if made or left:
             print(f'vertex records from earlier runs: {made}, and {left} whose program this dump hasn\'t', flush=True)
-    if not os.path.exists(b3.BIN + 'gcc.exe'):
+    if not os.path.exists(b3.host_tool('gcc')):
         fail('The build tools aren\'t installed: see builder/README.md.')
     g = b3.Game(info['slug'], game_dir)  # the recipe every game gets, read from this game's own code (build3ds.py)
     g.observation_slug = (known or derived(game))['slug']
@@ -740,7 +740,7 @@ def build(a):
         meta = homebrew.identity(game_dir, game.title_id, info['name'], ROOT)
         try:
             where = homebrew.bundle(g.rpx, os.path.join(out, 'title'), path, info['name'],
-                                   os.path.join(b3.DKP, 'tools', 'bin', 'wuhbtool.exe'), meta, guide)
+                                   os.path.join(b3.DKP, 'tools', 'bin', 'wuhbtool' + ('.exe' if os.name == 'nt' else '')), meta, guide)
         except (OSError, ValueError, subprocess.CalledProcessError) as e: fail(f'Homebrew packaging failed: {e}')
         if not a.keep: shutil.rmtree(game_dir, ignore_errors=True)
         PROGRESS.done, PROGRESS.share = 100, 0
