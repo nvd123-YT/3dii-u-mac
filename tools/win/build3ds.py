@@ -23,6 +23,7 @@ import glob
 import hashlib
 import json
 import os
+import platform
 import re
 import shlex
 import shutil
@@ -82,7 +83,7 @@ else:
     HOST_CXX = [os.environ.get('CXX') or shutil.which('clang++') or 'clang++']
     HOST_CLANG = [os.environ.get('CC') or shutil.which('clang') or 'clang']
     HOST_NM = os.environ.get('NM') or shutil.which('llvm-nm') or shutil.which('nm') or 'nm'
-GLSLC = os.environ.get('THREEDII_GLSLC') or ROOT + '/third_party/cafeglsl/glslcompiler' + EXE_SUFFIX
+GLSLC = os.environ.get('THREEDII_GLSLC') or (ROOT + '/third_party/cafeglsl_fallback/' + ('macos-arm64' if platform.machine().lower() in ('arm64', 'aarch64') else 'macos-x86_64') + '/bin/glslcompiler' if sys.platform == 'darwin' else ROOT + '/third_party/cafeglsl/glslcompiler' + EXE_SUFFIX)
 CAFEGLSL_PPC = ROOT + '/third_party/cafeglsl_ppc/cafeglsl-1.0.0-rc1-wiiu-ppc'
 FRAGMENT_VARIANTS = 2000
 BELOW_NORMAL = 0x4000
@@ -938,8 +939,14 @@ def prepare_logs(g, shadergen):
 
 
 def build_shaders(g, args):
+    global GLSLC
+    if not os.path.exists(GLSLC) and sys.platform == 'darwin':
+        sys.path.insert(0, ROOT + '/tools')
+        from setup_fallback_compiler import ensure as ensure_fallback_compiler
+        target = 'macos-arm64' if platform.machine().lower() in ('arm64', 'aarch64') else 'macos-x86_64'
+        GLSLC = str(ensure_fallback_compiler(target))
     if not os.path.exists(GLSLC):
-        sys.exit('no shader compiler yet: run tools/win/build_cafeglsl.ps1 once')
+        sys.exit('no shader compiler: set THREEDII_GLSLC to a working CafeGLSL compiler') 
     exe = build_shadergen(args)
     prepare_logs(g, exe)
     os.makedirs(g.shaders, exist_ok=True)
