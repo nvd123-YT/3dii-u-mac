@@ -76,8 +76,8 @@ if os.name == 'nt':
     LLVM = os.environ.get('THREEDII_LLVM_BIN', 'C:/Program Files/LLVM/bin/').rstrip('/\\\\') + '/'
     MINGW = os.environ.get('THREEDII_MINGW', 'C:/msys64/mingw64')
     HOST_CXX = [LLVM + 'clang++.exe', '--target=x86_64-w64-mingw32', '--sysroot=' + MINGW, '-fuse-ld=lld']
-    HOST_CLANG = [*HOST_CLANG]
-    HOST_NM = HOST_NM
+    HOST_CLANG = [LLVM + 'clang.exe', '--target=x86_64-w64-mingw32', '--sysroot=' + MINGW]
+    HOST_NM = LLVM + 'llvm-nm.exe'
 else:
     HOST_CXX = [os.environ.get('CXX') or shutil.which('clang++') or 'clang++']
     HOST_CLANG = [os.environ.get('CC') or shutil.which('clang') or 'clang']
@@ -120,12 +120,6 @@ def run(argv, **kw):
 
 context = threading.local()
 CRO_BASE = '0x1C000000'  # the slots CRO modules' code gets (tools/recomp/cro.py), in the part of the address space the Wii U port leaves free
-FRAGMENT_VARIANTS = 2000  # how many lit-state combinations a game may get compiled ahead (prepare_logs): more and the build and the shader file grow too big
-BELOW_NORMAL = 0x4000
-MIN_FREE_MB = 2500
-
-os.environ['DEVKITPRO'] = DKP
-os.environ['DEVKITPPC'] = DKP + '/devkitPPC'
 context = threading.local()  # what a thread's output belongs to (pipeline.py makes shaders alongside the code); run_jobs' workers take their caller's
 
 
