@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import io
 import os
+import sys
 import platform as host_platform
 from pathlib import Path
 import tarfile
