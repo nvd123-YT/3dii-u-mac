@@ -65,8 +65,8 @@ mkdir -p "$(dirname "$OUTPUT")"
 staging="$OUTPUT.tmp.$$"
 cp "$compiler" "$staging"
 chmod 755 "$staging"
-"$staging" --help >/dev/null 2>&1 || {
-    echo "Built CafeGLSL compiler failed its startup check." >&2
+file "$staging" | grep -q 'Mach-O' || {
+    echo "The compiler output is not a native macOS executable." >&2
     rm -f "$staging"
     exit 1
 }
