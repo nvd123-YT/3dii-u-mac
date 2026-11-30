@@ -21,6 +21,13 @@ sys.path.insert(0, str(ROOT / "tools" / "win"))
 import build3ds
 
 
+def observation_slug(game_dir, name):
+    info = json.loads((Path(game_dir) / "info.json").read_text())
+    program = f"{int(info['program_id'], 16):016X}"
+    profiles = json.loads((ROOT / "builder" / "compat.json").read_text())
+    return profiles.get(program, {}).get("slug") or re.sub(r"_v[0-9]+$", "", name)
+
+
 def prepare_entries(game_dir, cro_base):
     game_dir = Path(game_dir)
     path = game_dir / "functions.txt"
@@ -117,6 +124,7 @@ def main():
     if args.command == "code":
         prepare_entries(game_dir, build3ds.CRO_BASE)
     game = build3ds.Game(args.name or game_dir.name, str(game_dir))
+    game.observation_slug = observation_slug(game_dir, game.name)
     game.out = str(output)
     game.rpx = str(output / (game.name + ".rpx"))
     game.nm = str(output / "game.nm")
