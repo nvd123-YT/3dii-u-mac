@@ -19,6 +19,7 @@ Game and runtime objects came out byte-identical to the ones WSL's copy of the s
 import argparse
 import ctypes
 import functools
+import platform
 import glob
 import hashlib
 import json
@@ -38,7 +39,7 @@ import objcache  # noqa: E402
 
 
 def short_sdk_root(path):
-    """GCC expands its own header paths through bin/../lib/...; use an existing shorter Windows name when available."""
+    """GCC expands its own header paths through bin/../lib/...; shorten Windows paths when possible."""
     if os.name == 'nt':
         try:
             short = ctypes.windll.kernel32.GetShortPathNameW
@@ -49,7 +50,7 @@ def short_sdk_root(path):
                 buf = ctypes.create_unicode_buffer(size)
                 used = short(path, buf, size)
                 if 0 < used < size:
-                    candidate = buf.value.replace('\\', '/')
+                    candidate = buf.value.replace('\\\\', '/')
                     if len(candidate) < len(path) and os.path.samefile(path, candidate):
                         return candidate
         except (AttributeError, OSError, ValueError):
@@ -57,21 +58,68 @@ def short_sdk_root(path):
     return path
 
 
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))).replace('\\', '/')
-WORK = ROOT + '/build_win'
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))).replace('\\\\', '/')
+WORK = os.environ.get('THREEDII_WORK') or ROOT + ('/build_win' if os.name == 'nt' else '/build_macos')
 RT = ROOT + '/third_party/3dsrecomp/runtime'
 PORT = ROOT + '/port'
-DKP = short_sdk_root(os.environ.get('THREEDII_DEVKITPRO') or 'C:/devkitPro/opt/devkitpro')  # the standalone builder brings its own copy
-BIN = DKP + '/devkitPPC/bin/powerpc-eabi-'
-WUT = DKP + '/wut'
-FFL_TRIAL = os.environ.get('THREEDII_FFL_TEST', '').replace('\\', '/')
-LLVM = 'C:/Program Files/LLVM/bin/'
-MINGW = 'C:/msys64/mingw64'
-GLSLC = ROOT + '/third_party/cafeglsl/glslcompiler.exe'  # v0.2.0: every shader a build ships comes from it, so its programs are the ones consoles have drawn with (tools/win/build_cafeglsl.ps1)
-# v1.0.0-rc1 as a library for the console (port/wiiu/shader_compile.cpp): a later version with another code generator, whose programs differ from
-# 0.2's (port/wiiu/latte_program.h puts right what a real GPU may not take). Once installed, run tools/win/patch_cafeglsl_traps.py: Cemu stops at its traps
+DKP = short_sdk_root(os.environ.get('THREEDII_DEVKITPRO') or ('C:/devkitPro/opt/devkitpro' if os.name == 'nt' else '/opt/devkitpro'))
+BIN = os.environ.get('THREEDII_DEVKITPPC_BIN', DKP + '/devkitPPC/bin/powerpc-eabi-')
+WUT = os.environ.get('THREEDII_WUT') or DKP + '/wut'
+FFL_TRIAL = os.environ.get('THREEDII_FFL_TEST', '').replace('\\\\', '/')
+EXE_SUFFIX = '.exe' if os.name == 'nt' else ''
+def host_tool(name):
+    """Resolve a bundled/overridden tool without assuming Windows executable suffixes."""
+    override = os.environ.get('THREEDII_TOOL_' + name.upper().replace('-', '_'))
+    return override or (BIN + name + EXE_SUFFIX)
+
+ELF2RPL = os.environ.get('THREEDII_ELF2RPL') or shutil.which('elf2rpl' + EXE_SUFFIX) or 'elf2rpl' + EXE_SUFFIX
+if os.name == 'nt':
+    LLVM = os.environ.get('THREEDII_LLVM_BIN', 'C:/Program Files/LLVM/bin/').rstrip('/\\\\') + '/'
+    MINGW = os.environ.get('THREEDII_MINGW', 'C:/msys64/mingw64')
+    HOST_CXX = [LLVM + 'clang++.exe', '--target=x86_64-w64-mingw32', '--sysroot=' + MINGW, '-fuse-ld=lld']
+    HOST_CLANG = [*HOST_CLANG]
+    HOST_NM = HOST_NM
+else:
+    HOST_CXX = [os.environ.get('CXX') or shutil.which('clang++') or 'clang++']
+    HOST_CLANG = [os.environ.get('CC') or shutil.which('clang') or 'clang']
+    HOST_NM = os.environ.get('NM') or shutil.which('llvm-nm') or shutil.which('nm') or 'nm'
+GLSLC = os.environ.get('THREEDII_GLSLC') or ROOT + '/third_party/cafeglsl/glslcompiler' + EXE_SUFFIX
 CAFEGLSL_PPC = ROOT + '/third_party/cafeglsl_ppc/cafeglsl-1.0.0-rc1-wiiu-ppc'
-HOST_CXX = [LLVM + 'clang++.exe', '--target=x86_64-w64-mingw32', '--sysroot=' + MINGW, '-fuse-ld=lld']
+FRAGMENT_VARIANTS = 2000
+BELOW_NORMAL = 0x4000
+MIN_FREE_MB = 2500
+
+os.environ['DEVKITPRO'] = DKP
+os.environ['DEVKITPPC'] = DKP + '/devkitPPC'
+os.environ['PATH'] = DKP + '/devkitPPC/bin' + os.pathsep + DKP + '/tools/bin' + os.pathsep + os.environ.get('PATH', '')
+os.environ['PYTHONHASHSEED'] = '0'
+MEASURE = bool(os.environ.get('THREEDII_MEASURE'))
+MEASURE_CONSOLE = os.environ.get('THREEDII_MEASURE') == 'console'
+
+
+def free_mb():
+    if os.name == 'nt':
+        class MemoryStatus(ctypes.Structure):
+            _fields_ = [('length', ctypes.c_ulong), ('load', ctypes.c_ulong), ('total', ctypes.c_ulonglong), ('avail', ctypes.c_ulonglong),
+                        ('total_page', ctypes.c_ulonglong), ('avail_page', ctypes.c_ulonglong), ('total_virtual', ctypes.c_ulonglong),
+                        ('avail_virtual', ctypes.c_ulonglong), ('avail_extended', ctypes.c_ulonglong)]
+        m = MemoryStatus()
+        m.length = ctypes.sizeof(m)
+        ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m))
+        return m.avail >> 20
+    try:
+        return os.sysconf('SC_AVPHYS_PAGES') * os.sysconf('SC_PAGE_SIZE') >> 20
+    except (ValueError, OSError, AttributeError):
+        return 1 << 30
+
+
+def run(argv, **kw):
+    if os.name == 'nt':
+        kw.setdefault('creationflags', BELOW_NORMAL)
+    return subprocess.run(argv, **kw)
+
+
+context = threading.local()
 CRO_BASE = '0x1C000000'  # the slots CRO modules' code gets (tools/recomp/cro.py), in the part of the address space the Wii U port leaves free
 FRAGMENT_VARIANTS = 2000  # how many lit-state combinations a game may get compiled ahead (prepare_logs): more and the build and the shader file grow too big
 BELOW_NORMAL = 0x4000
@@ -109,7 +157,7 @@ def free_mb():
 
 
 def run(argv, **kw):
-    return subprocess.run(argv, creationflags=BELOW_NORMAL, **kw)
+    return subprocess.run(argv, **({'creationflags': BELOW_NORMAL} if os.name == 'nt' else {}), **kw)
 
 
 context = threading.local()  # what a thread's output belongs to (pipeline.py makes shaders alongside the code); run_jobs' workers take their caller's
@@ -518,9 +566,9 @@ def build_runtime(g, args):
         obj = f'{obj_dir}/{obj_name(s)}'
         if only and base not in only and os.path.exists(obj):
             continue
-        compiler = BIN + 'g++.exe'
+        compiler = host_tool('g++')
         if s.endswith('.c'):
-            compiler = BIN + 'gcc.exe'
+            compiler = host_tool('gcc')
             flags = [f for f in flags if f != '-std=c++20'] + ['-std=gnu11', '-DHAS_FCNTL=1', '-DHAS_SOCKLEN_T=1']
         items.append((name, real, obj, [compiler] + flags))
     compile_all(items, args.jobs, 'runtime', args.force)
@@ -537,7 +585,7 @@ GAME_OPT_OS = ['-Os', '-fomit-frame-pointer', '-fno-pic']
 
 
 def game_flags(g, opt=None):
-    return [BIN + 'gcc.exe'] + (shlex.split(opt) if opt else g.opt or GAME_OPT) + ['-mcpu=750', '-meabi', '-mhard-float', '-ffp-contract=off', '-fno-math-errno',
+    return [host_tool('gcc')] + (shlex.split(opt) if opt else g.opt or GAME_OPT) + ['-mcpu=750', '-meabi', '-mhard-float', '-ffp-contract=off', '-fno-math-errno',
                                                                                     '-fno-strict-aliasing', '-std=gnu11', '-w', f'-I{PORT}', f'-I{RT}', f'-I{g.gen_dir}']
 
 
@@ -643,7 +691,7 @@ def link_game(g, rt, code, link_flags=None):
     # the decoder behind the DSP's AAC pipe, in every game: a game that streams AAC is silent without it, and one that doesn't only pays its size
     a = ROOT + '/toolchain/aac_ppc'
     o = f'{WORK}/link/aac_ffmpeg.o'
-    r = run([BIN + 'g++.exe', '-mcpu=750', '-meabi', '-mhard-float', '-O2', '-std=c++20', '-D__WIIU__', f'-I{a}/include', '-c', PORT + '/aac/aac_ffmpeg.cpp', '-o', o])
+    r = run([host_tool('g++'), '-mcpu=750', '-meabi', '-mhard-float', '-O2', '-std=c++20', '-D__WIIU__', f'-I{a}/include', '-c', PORT + '/aac/aac_ffmpeg.cpp', '-o', o])
     if r.returncode:
         sys.exit('aac_ffmpeg did not compile')
     aac = [rel(o), rel(a + '/lib/libavcodec.a'), rel(a + '/lib/libavutil.a')]
@@ -663,14 +711,14 @@ def link_game(g, rt, code, link_flags=None):
     # a stamp the game logs at its start ([loader] build ...), so a console run says which build it is: an update title's or the base's
     stamp_c = f'{WORK}/link/stamp.c'
     open(stamp_c, 'w', newline='\n').write(f'const char g_build_stamp[] = "{time.strftime("%Y-%m-%d %H:%M")} {g.name}";\n')
-    if run([BIN + 'gcc.exe', '-mcpu=750', '-meabi', '-mhard-float', '-c', stamp_c, '-o', f'{WORK}/link/stamp.o']).returncode:
+    if run([host_tool('gcc'), '-mcpu=750', '-meabi', '-mhard-float', '-c', stamp_c, '-o', f'{WORK}/link/stamp.o']).returncode:
         sys.exit('the build stamp did not compile')
     extra = [rel(f'{WORK}/link/stamp.o')] + shlex.split(link_flags or '')
     # relative paths: a space in the project's path would break the specs file's -T
     # every file call goes to port/wiiu/fsa_direct.cpp first, the C library's too
     wraps = ['-Wl,--wrap=' + f for f in ('FSAOpenFileEx', 'FSACloseFile', 'FSAReadFile', 'FSAWriteFile', 'FSASetPosFile', 'FSAGetStatFile', 'FSAGetStat', 'FSAFlushFile', 'FSATruncateFile',
                                          'FSARemove', 'FSAMakeDir', 'FSARename', 'FSAOpenDir', 'FSAReadDir', 'FSARewindDir', 'FSACloseDir')]
-    argv = [BIN + 'g++.exe', '-mcpu=750', '-meabi', '-mhard-float', '-specs=rpx/rpx.specs', '-Wl,--relax', '-Wl,--no-warn-rwx-segments', f'@link/{g.name}.rsp'] + wraps + aac + extra
+    argv = [host_tool('g++'), '-mcpu=750', '-meabi', '-mhard-float', '-specs=rpx/rpx.specs', '-Wl,--relax', '-Wl,--no-warn-rwx-segments', f'@link/{g.name}.rsp'] + wraps + aac + extra
     argv += ['-Wl,--start-group']
     if FFL_TRIAL:
         argv += [rel(f'{FFL_TRIAL}/lib3dii_ffl_narrow.a'), rel(f'{DKP}/portlibs/ppc/lib/libz.a')]
@@ -684,14 +732,14 @@ def link_game(g, rt, code, link_flags=None):
     print(f'linked in {time.time() - t0:.0f} s')
     out = g.rpx
     with open(g.nm, 'wb') as f:
-        run([BIN + 'nm.exe', '-n', elf], cwd=WORK, stdout=f)
+        run([host_tool('nm'), '-n', elf], cwd=WORK, stdout=f)
     with open(g.nm, encoding='utf-8', errors='replace') as f:
         validate_native_gs_symbols(f.read(), os.path.isfile(code + '/gs_native.o'))
-    r = run(['elf2rpl.exe', elf, os.path.relpath(out, WORK).replace('\\', '/')], cwd=WORK, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
+    r = run([ELF2RPL, elf, os.path.relpath(out, WORK).replace('\\', '/')], cwd=WORK, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
     if r.returncode:
         sys.exit('elf2rpl failed:\n' + r.stdout[-1000:])
-    size = run([BIN + 'size.exe', elf], cwd=WORK, capture_output=True, text=True).stdout.splitlines()[-1][:70]
-    heads = run([BIN + 'objdump.exe', '-h', elf], cwd=WORK, capture_output=True, text=True).stdout
+    size = run([host_tool('size'), elf], cwd=WORK, capture_output=True, text=True).stdout.splitlines()[-1][:70]
+    heads = run([host_tool('objdump'), '-h', elf], cwd=WORK, capture_output=True, text=True).stdout
     print(size)
     # the last build known to boot on the console imported coreinit gx2 proc_ui sndcore2 sysapp vpad: anything else here is a suspect if a build hangs at its splash
     print('imports:', ' '.join(sorted(set(re.findall(r'\.fimport_([A-Za-z0-9_]+)', heads)))))
@@ -712,7 +760,7 @@ def build_shadergen(args):
     sources = [ROOT + '/tools/fallbackgen.cpp', ROOT + '/tools/shadergen_main.cpp', ROOT + '/tools/shadergen_lists.cpp', PORT + '/wiiu/shadergen.cpp', PORT + '/wiiu/shaderkeys.cpp', RT + '/gpu/shader.cpp', ROOT + '/tools/win/shadergen_stubs.cpp']
     items = [(os.path.basename(s), s, f'{d}/{os.path.basename(s)}.o', flags) for s in sources]
     compile_all(items, args.jobs, 'shader generator')
-    exe = d + '/shadergen.exe'
+    exe = d + '/shadergen' + EXE_SUFFIX
     objs = [i[2] for i in items]
     if not os.path.exists(exe) or any(os.path.getmtime(o) > os.path.getmtime(exe) for o in objs):
         r = run(HOST_CXX + ['-static', *objs, '-lpthread', '-o', exe], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
@@ -975,7 +1023,7 @@ def host_runtime(args):
 
 
 def host_game_flags(gen_dir):
-    return [LLVM + 'clang.exe', '--target=x86_64-w64-mingw32', '--sysroot=' + MINGW, '-O1', '-w', '-ffp-contract=off', '-fno-strict-aliasing', '-std=gnu11', f'-I{RT}', f'-I{gen_dir}']
+    return [*HOST_CLANG, '-O1', '-w', '-ffp-contract=off', '-fno-strict-aliasing', '-std=gnu11', f'-I{RT}', f'-I{gen_dir}']
 
 
 def check_cache_dir(directory):
@@ -1048,7 +1096,7 @@ def host_build(g, args):
         pending_rsp = f'{obj_dir}/link.pending.rsp'
         open(pending_rsp, 'w', newline='\n').write(link_inputs)
         # A trial DLL reaches existing guest code through rt_dispatch, avoiding the Windows export limit on large games.
-        names = run([LLVM + 'llvm-nm.exe', '-g', *glob.glob(obj_dir + '/table.o')], capture_output=True, text=True).stdout
+        names = run([HOST_NM, '-g', *glob.glob(obj_dir + '/table.o')], capture_output=True, text=True).stdout
         defined = set(re.findall(r'^[0-9a-f]+ [A-TV-Z] (\S+)$', names, re.M))
         helpers = re.findall(r'\b(rt_\w+|g_mem|guest_\w+)\b', open(RT + '/cpu.h').read())
         open(f'{obj_dir}/exports.def', 'w', newline='\n').write('EXPORTS\n' + '\n'.join(sorted(set(helpers) | (defined & {'guest_entries', 'guest_entry_count'}))) + '\n')
@@ -1103,7 +1151,7 @@ def trial(g, args):
     print(f'running {frames} frames, autoplay {args.autoplay}', flush=True)
     code = 'timed out'
     with open(run_dir + '/run.log', 'wb') as log:
-        p = subprocess.Popen([exe, g.dir], cwd=run_dir, env=env, stdout=log, stderr=subprocess.STDOUT, creationflags=BELOW_NORMAL)
+        p = subprocess.Popen([exe, g.dir], cwd=run_dir, env=env, stdout=log, stderr=subprocess.STDOUT, **({'creationflags': BELOW_NORMAL} if os.name == 'nt' else {}))
         try:
             code = p.wait(timeout=args.seconds or frames * 100 // (args.speed or 100) // 60 + 40)
         except subprocess.TimeoutExpired:
@@ -1216,7 +1264,7 @@ def main():
 def dispatch(args, prepared=None):
     if not prepared and not os.path.isdir(f'{ROOT}/games/{args.game}'):
         sys.exit(f'no games/{args.game}')
-    if not os.path.exists(BIN + 'gcc.exe'):
+    if not os.path.exists(host_tool('gcc')):
         sys.exit('no toolchain: run tools/win/install_toolchain.sh once')
     g = Game(args.game, prepared)
     if prepared and re.search(r'_v\d+$', g.name):
