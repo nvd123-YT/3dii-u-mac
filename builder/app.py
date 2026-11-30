@@ -219,10 +219,8 @@ def one_version():
         return False
 
 
-MISSING = ('Some of its files are missing.\n\nUnzip the whole zip again, into a short folder such as C:\\Games: Windows can\'t unzip into deep '
-           'folders and skips files there. If it happens again, check whether your antivirus removed any of them.')
-MIXED = ('This folder holds parts of two versions of the app.\n\nDelete the folder, then unzip the whole new zip into an empty one: don\'t unzip '
-         'a new version over an old one. Your games and settings are kept elsewhere and stay.')
+MISSING = ('Some app files are missing.\\n\\nReinstall the complete app from its original ZIP or DMG. Do not copy only the executable or remove files from inside the app bundle.')
+MIXED = ('This app bundle holds parts of two versions.\\n\\nRemove the old app, then copy the complete new app from its original ZIP or DMG. Your games and settings are stored separately and will stay.')
 DAMAGED = ('The downloaded update is damaged, so it was set aside.\n\nStart 3Dii U Builder again: the version you had opens, and can download '
            'the update afresh.')
 
