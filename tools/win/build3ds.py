@@ -50,7 +50,7 @@ def short_sdk_root(path):
                 buf = ctypes.create_unicode_buffer(size)
                 used = short(path, buf, size)
                 if 0 < used < size:
-                    candidate = buf.value.replace('\\\\', '/')
+                    candidate = buf.value.replace('\\', '/')
                     if len(candidate) < len(path) and os.path.samefile(path, candidate):
                         return candidate
         except (AttributeError, OSError, ValueError):
@@ -58,14 +58,14 @@ def short_sdk_root(path):
     return path
 
 
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))).replace('\\\\', '/')
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))).replace('\\', '/')
 WORK = os.environ.get('THREEDII_WORK') or ROOT + ('/build_win' if os.name == 'nt' else '/build_macos')
 RT = ROOT + '/third_party/3dsrecomp/runtime'
 PORT = ROOT + '/port'
 DKP = short_sdk_root(os.environ.get('THREEDII_DEVKITPRO') or ('C:/devkitPro/opt/devkitpro' if os.name == 'nt' else '/opt/devkitpro'))
 BIN = os.environ.get('THREEDII_DEVKITPPC_BIN', DKP + '/devkitPPC/bin/powerpc-eabi-')
 WUT = os.environ.get('THREEDII_WUT') or DKP + '/wut'
-FFL_TRIAL = os.environ.get('THREEDII_FFL_TEST', '').replace('\\\\', '/')
+FFL_TRIAL = os.environ.get('THREEDII_FFL_TEST', '').replace('\\', '/')
 EXE_SUFFIX = '' if sys.platform == 'darwin' else '.exe'
 def host_tool(name):
     """Resolve a bundled/overridden tool without assuming Windows executable suffixes."""
@@ -74,7 +74,7 @@ def host_tool(name):
 
 ELF2RPL = os.environ.get('THREEDII_ELF2RPL') or shutil.which('elf2rpl' + EXE_SUFFIX) or 'elf2rpl' + EXE_SUFFIX
 if os.name == 'nt':
-    LLVM = os.environ.get('THREEDII_LLVM_BIN', 'C:/Program Files/LLVM/bin/').rstrip('/\\\\') + '/'
+    LLVM = os.environ.get('THREEDII_LLVM_BIN', 'C:/Program Files/LLVM/bin/').rstrip('/\\') + '/'
     MINGW = os.environ.get('THREEDII_MINGW', 'C:/msys64/mingw64')
     HOST_CXX = [LLVM + 'clang++.exe', '--target=x86_64-w64-mingw32', '--sysroot=' + MINGW, '-fuse-ld=lld']
     HOST_CLANG = [LLVM + 'clang.exe', '--target=x86_64-w64-mingw32', '--sysroot=' + MINGW]
@@ -942,7 +942,9 @@ def prepare_logs(g, shadergen):
 
 def build_shaders(g, args):
     if not os.path.exists(GLSLC):
-        sys.exit('no native CafeGLSL v0.2.0 compiler: run tools/macos/build_cafeglsl.sh on macOS') 
+        if sys.platform == 'darwin':
+            sys.exit('no native CafeGLSL v0.2.0 compiler: run tools/macos/build_cafeglsl.sh on macOS')
+        sys.exit('no shader compiler yet: run tools/win/build_cafeglsl.ps1 once')
     exe = build_shadergen(args)
     prepare_logs(g, exe)
     os.makedirs(g.shaders, exist_ok=True)
