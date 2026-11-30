@@ -118,7 +118,6 @@ def run(argv, **kw):
     return subprocess.run(argv, **kw)
 
 
-context = threading.local()
 CRO_BASE = '0x1C000000'  # the slots CRO modules' code gets (tools/recomp/cro.py), in the part of the address space the Wii U port leaves free
 context = threading.local()  # what a thread's output belongs to (pipeline.py makes shaders alongside the code); run_jobs' workers take their caller's
 
