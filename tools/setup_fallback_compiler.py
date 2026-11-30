@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import io
 import os
+import platform as host_platform
 from pathlib import Path
 import tarfile
 import urllib.request
@@ -14,11 +15,22 @@ VERSION = '1.0.0-rc1'
 PACKAGES = {
     'linux-x86_64': ('tar.xz','fdbd561539080f1db74ec3f248edee4e1988d329a4d20f2273c72adf55015f97'),
     'windows-x86_64': ('zip','416e07d04df92ffe32bd8bfe9e8fa556a9202c1c6a282bd26e249b1fe96e410a'),
+    'macos-arm64': ('tar.xz','8bfd253ff82a6cd268a0df4a24eabb1da2324444816df81c34a8aa3f0aa24002'),
+    'macos-x86_64': ('tar.xz','f798cdfa7493508422d0e70854b65101a8a6594cb300f3f9163778160fc0ae6f'),
 }
 
 
 def ensure(platform=None, archive=None):
-    platform = platform or ('windows-x86_64' if os.name == 'nt' else 'linux-x86_64')
+    if platform is None:
+        if os.name == 'nt':
+            platform = 'windows-x86_64'
+        elif sys.platform == 'darwin':
+            machine = host_platform.machine().lower()
+            platform = 'macos-arm64' if machine in ('arm64', 'aarch64') else 'macos-x86_64' if machine in ('x86_64', 'amd64') else None
+        else:
+            platform = 'linux-x86_64'
+    if platform not in PACKAGES:
+        raise ValueError('No pinned CafeGLSL fallback compiler for this platform/architecture.')
     suffix,digest=PACKAGES[platform]
     target=ROOT/'third_party/cafeglsl_fallback'/platform
     executable=target/'bin'/('glslcompiler.exe' if platform.startswith('windows') else 'glslcompiler')
