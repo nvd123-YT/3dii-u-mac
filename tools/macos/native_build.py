@@ -101,9 +101,14 @@ def main():
         selftest.main()
         return
     configure_sdk(args, parser)
-    sys.path.insert(0, str(ROOT / "tools"))
-    from setup_fallback_compiler import ensure
-    build3ds.GLSLC = str(ensure("macos-arm64" if __import__("platform").machine().lower() in ("arm64", "aarch64") else "macos-x86_64"))
+    if args.command == "shaders":
+        compiler = ROOT / "third_party" / "cafeglsl_macos" / "glslcompiler"
+        if not compiler.is_file():
+            subprocess.run(["bash", str(ROOT / "tools" / "macos" / "build_cafeglsl.sh")], check=True)
+        build3ds.GLSLC = str(compiler)
+        sys.path.insert(0, str(ROOT / "tools"))
+        from setup_fallback_compiler import ensure as ensure_fallback_compiler
+        ensure_fallback_compiler()
     if not args.game_dir or not args.output:
         parser.error("--game-dir and --output are required for code/shaders")
     game_dir = args.game_dir.expanduser().resolve()
