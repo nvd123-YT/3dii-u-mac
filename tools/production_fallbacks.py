@@ -2,6 +2,8 @@
 import hashlib
 import json
 import os
+import platform as host_platform
+import sys
 from pathlib import Path
 import shutil
 import tempfile
@@ -13,7 +15,12 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def compiler_path():
-    platform = 'windows-x86_64' if os.name == 'nt' else 'linux-x86_64'
+    if os.name == 'nt':
+        platform = 'windows-x86_64'
+    elif sys.platform == 'darwin':
+        platform = 'macos-arm64' if host_platform.machine().lower() in ('arm64', 'aarch64') else 'macos-x86_64'
+    else:
+        platform = 'linux-x86_64'
     name = 'glslcompiler.exe' if os.name == 'nt' else 'glslcompiler'
     path = Path(os.environ.get('THREEDII_FALLBACK_GLSLC') or
                 ROOT / 'third_party/cafeglsl_fallback' / platform / 'bin' / name)
