@@ -109,7 +109,8 @@ def fresh_cache(engine, work):
 def chosen_build():
     """the folder the player chose for building games (the window's settings, gui.py's settings_file), if it is still there"""
     try:
-        with open(os.path.join(os.environ.get('APPDATA') or HERE, '3Dii U Builder', 'settings.json'), encoding='utf-8') as f:
+        settings_root = os.environ.get('APPDATA') or (os.path.join(os.path.expanduser('~'), 'Library', 'Application Support') if sys.platform == 'darwin' else HERE)
+        with open(os.path.join(settings_root, '3Dii U Builder', 'settings.json'), encoding='utf-8') as f:
             p = json.load(f).get('build_folder') or ''
         return p if os.path.isdir(p) else ''
     except (OSError, ValueError, AttributeError):
