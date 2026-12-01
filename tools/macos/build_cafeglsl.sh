@@ -36,46 +36,39 @@ if ! git -C "$SOURCE" -c core.autocrlf=false apply --reverse --check "$PATCH" >/
     git -C "$SOURCE" -c core.autocrlf=false apply "$PATCH"
 fi
 
-# CafeGLSL temporarily undefines __cplusplus around Mesa C headers. Apple Clang's
-# stddef.h still needs the compiler's C++ mode to declare wchar_t correctly, so
-# preserve the builtin macro on macOS while retaining the upstream workaround
-# on other host platforms.
+# CafeGLSL's upstream wrapper puts Mesa headers inside extern "C" after
+# undefining __cplusplus. Modern Apple SDK headers and Mesa's own C++ guard
+# reject that pattern. Keep the compiler in C++ mode and let each Mesa header
+# provide its own linkage declarations.
 python3 - "$SOURCE/cafecompiler/cafe_glsl_compiler.cpp" <<'PY'
 from pathlib import Path
 import sys
 
 path = Path(sys.argv[1])
 source = path.read_text()
-old = """#define __cplusplusTMP __cplusplus
+old = '''#define __cplusplusTMP __cplusplus
 #undef __cplusplus
 extern "C"
-"""
-new = """#define __cplusplusTMP __cplusplus
-#if !defined(__APPLE__)
-#undef __cplusplus
-#endif
-extern "C"
-"""
-if old not in source:
-    if "#if !defined(__APPLE__)\\n#undef __cplusplus" not in source:
-        raise SystemExit("CafeGLSL Apple Clang compatibility patch did not match source")
-else:
+{
+'''
+new = '''#define __cplusplusTMP __cplusplus
+'''
+if old in source:
     source = source.replace(old, new, 1)
+elif 'extern "C"\\n{' in source:
+    raise SystemExit("Unexpected CafeGLSL include wrapper; refusing unsafe edit")
 
-old_restore = """#define __cplusplus 201703L
-
-#include "gallium/drivers/r600/sfn/sfn_nir.h"
-"""
-new_restore = """#if !defined(__APPLE__)
+old_end = '''}
 #define __cplusplus 201703L
-#endif
 
 #include "gallium/drivers/r600/sfn/sfn_nir.h"
-"""
-if old_restore in source:
-    source = source.replace(old_restore, new_restore, 1)
-elif "#if !defined(__APPLE__)\\n#define __cplusplus 201703L" not in source:
-    raise SystemExit("CafeGLSL Apple Clang restore patch did not match source")
+'''
+new_end = '''#include "gallium/drivers/r600/sfn/sfn_nir.h"
+'''
+if old_end in source:
+    source = source.replace(old_end, new_end, 1)
+elif 'sfn_sfn' in source:
+    raise SystemExit("Unexpected CafeGLSL include wrapper terminator")
 
 path.write_text(source)
 PY
