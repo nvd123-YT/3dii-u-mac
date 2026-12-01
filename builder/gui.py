@@ -2524,6 +2524,10 @@ def create(argv=None):
     state = App()
     qt.applicationStateChanged.connect(state.came_back)
     engine = QQmlApplicationEngine()
+    def report_qml_warnings(warnings):
+        for warning in warnings:
+            print(f'QML startup warning: {warning.toString()}', file=sys.stderr, flush=True)
+    engine.warnings.connect(report_qml_warnings)
     engine.rootContext().setContextProperty('app', state)
     engine.rootContext().setContextProperty('T', theme())
     engine.rootContext().setContextProperty('appIcon', png_url(draw_icon(512)))  # the rail shows it at 162: 512 stays sharp up to a 4K window
@@ -2542,7 +2546,7 @@ def create(argv=None):
 def run():
     qt, engine, state = create()
     if not engine.rootObjects():
-        return 1
+        raise RuntimeError('Qt Quick could not load either window. See the QML startup warnings above.')
     win = engine.rootObjects()[0]  # loaded hidden, so a check can load it without showing it
     place(win)
     win.show()
