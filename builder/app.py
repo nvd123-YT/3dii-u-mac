@@ -7,6 +7,7 @@ import json
 import os
 import runpy
 import sys
+import traceback
 
 FROZEN = getattr(sys, 'frozen', False)
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -240,6 +241,10 @@ def cannot_start(why=MISSING):
 
 
 def main():
+    print('3Dii U Builder startup', flush=True)
+    print(f'Python executable: {sys.executable}', flush=True)
+    print(f'Frozen: {FROZEN}; platform: {sys.platform}', flush=True)
+    print(f'Bundle resources: {bundle_root()}', flush=True)
     hand_over()
     use_engine(find_root())
     while len(sys.argv) > 1 and sys.argv[1] in PYTHON_FLAGS:
@@ -270,5 +275,40 @@ def main():
         sys.exit(gui.run())
 
 
+def launch():
+    # Windowed macOS apps have no Terminal attached. Preserve startup output and
+    # Python tracebacks in a stable user-writable location instead of silently
+    # disappearing when an import, Qt plugin, or QML file fails.
+    log = None
+    if FROZEN and sys.platform == 'darwin':
+        folder = os.path.join(os.path.expanduser('~'), 'Library', 'Logs', '3Dii U Builder')
+        os.makedirs(folder, exist_ok=True)
+        path = os.path.join(folder, 'startup.log')
+        log = open(path, 'a', encoding='utf-8', buffering=1)
+        sys.stdout = log
+        sys.stderr = log
+        try:
+            import faulthandler
+            faulthandler.enable(file=log, all_threads=True)
+        except Exception:
+            traceback.print_exc(file=log)
+        print('\\n--- New launch ---', flush=True)
+    try:
+        main()
+    except BaseException:
+        traceback.print_exc()
+        if log:
+            log.flush()
+            message = '3Dii U Builder could not start. Its startup log is at ~/Library/Logs/3Dii U Builder/startup.log'
+            try:
+                import subprocess
+                subprocess.run(['/usr/bin/osascript', '-e',
+                                'display dialog ' + __import__('json').dumps(message) + ' buttons {"OK"} with icon stop'],
+                               stdout=subprocess.DEVNULL, stderr=log, timeout=10)
+            except Exception:
+                traceback.print_exc(file=log)
+        raise
+
+
 if __name__ == '__main__':
-    main()
+    launch()
