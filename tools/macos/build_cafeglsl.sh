@@ -55,6 +55,13 @@ new = '''#define __cplusplusTMP __cplusplus
 '''
 if old in source:
     source = source.replace(old, new, 1)
+# Mesa's builtin_functions.h relies on IR declarations but does not include ir.h.
+# Include the defining header explicitly for modern Clang.
+needle = '#include "compiler/glsl/program.h"\\n#include "compiler/glsl/builtin_functions.h"'
+replacement = '#include "compiler/glsl/program.h"\\n#include "compiler/glsl/ir.h"\\n#include "compiler/glsl/builtin_functions.h"'
+if needle not in source:
+    raise SystemExit("Could not find expected GLSL header include sequence")
+source = source.replace(needle, replacement, 1)
 elif 'extern "C"\\n{' in source:
     raise SystemExit("Unexpected CafeGLSL include wrapper; refusing unsafe edit")
 
