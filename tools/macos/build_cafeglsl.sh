@@ -46,24 +46,17 @@ import sys
 
 path = Path(sys.argv[1])
 source = path.read_text()
-old = '''#define __cplusplusTMP __cplusplus
+
+old_start = '''#define __cplusplusTMP __cplusplus
 #undef __cplusplus
 extern "C"
 {
 '''
-new = '''#define __cplusplusTMP __cplusplus
+new_start = '''#define __cplusplusTMP __cplusplus
 '''
-if old in source:
-    source = source.replace(old, new, 1)
-# Mesa's builtin_functions.h relies on IR declarations but does not include ir.h.
-# Include the defining header explicitly for modern Clang.
-needle = '#include "compiler/glsl/program.h"\\n#include "compiler/glsl/builtin_functions.h"'
-replacement = '#include "compiler/glsl/program.h"\\n#include "compiler/glsl/ir.h"\\n#include "compiler/glsl/builtin_functions.h"'
-if needle not in source:
-    raise SystemExit("Could not find expected GLSL header include sequence")
-source = source.replace(needle, replacement, 1)
-elif 'extern "C"\\n{' in source:
-    raise SystemExit("Unexpected CafeGLSL include wrapper; refusing unsafe edit")
+if old_start not in source:
+    raise SystemExit("Unexpected CafeGLSL include wrapper start")
+source = source.replace(old_start, new_start, 1)
 
 old_end = '''}
 #define __cplusplus 201703L
@@ -72,14 +65,20 @@ old_end = '''}
 '''
 new_end = '''#include "gallium/drivers/r600/sfn/sfn_nir.h"
 '''
-if old_end in source:
-    source = source.replace(old_end, new_end, 1)
-elif 'sfn_sfn' in source:
+if old_end not in source:
     raise SystemExit("Unexpected CafeGLSL include wrapper terminator")
+source = source.replace(old_end, new_end, 1)
+
+# builtin_functions.h declares APIs using GLSL IR types but does not include
+# their definitions. Include ir.h first, as required by this Mesa revision.
+needle = '#include "compiler/glsl/program.h"\\n#include "compiler/glsl/builtin_functions.h"'
+replacement = '#include "compiler/glsl/program.h"\\n#include "compiler/glsl/ir.h"\\n#include "compiler/glsl/builtin_functions.h"'
+if needle not in source:
+    raise SystemExit("Could not find expected GLSL header include sequence")
+source = source.replace(needle, replacement, 1)
 
 path.write_text(source)
 PY
-
 if [[ ! -x "$VENV/bin/meson" || ! -x "$VENV/bin/ninja" ]]; then
     python3 -m venv "$VENV"
     "$VENV/bin/python" -m pip install --upgrade pip
