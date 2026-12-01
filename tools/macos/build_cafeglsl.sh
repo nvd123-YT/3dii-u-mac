@@ -71,8 +71,8 @@ source = source.replace(old_end, new_end, 1)
 
 # builtin_functions.h declares APIs using GLSL IR types but does not include
 # their definitions. Include ir.h first, as required by this Mesa revision.
-needle = '#include "compiler/glsl/program.h"\\n#include "compiler/glsl/builtin_functions.h"'
-replacement = '#include "compiler/glsl/program.h"\\n#include "compiler/glsl/ir.h"\\n#include "compiler/glsl/builtin_functions.h"'
+needle = '#include "compiler/glsl/program.h"' + chr(10) + '#include "compiler/glsl/builtin_functions.h"'
+replacement = '#include "compiler/glsl/program.h"' + chr(10) + '#include "compiler/glsl/ir.h"' + chr(10) + '#include "compiler/glsl/builtin_functions.h"'
 if needle not in source:
     raise SystemExit("Could not find expected GLSL header include sequence")
 source = source.replace(needle, replacement, 1)
