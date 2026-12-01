@@ -3,6 +3,8 @@
 import hashlib
 import io
 import platform
+import time
+import urllib.error
 from pathlib import Path
 import sys
 import urllib.request
@@ -25,8 +27,26 @@ def main():
     filename, expected = ASSETS[arch]
     url = f"https://github.com/3DSGuy/Project_CTR/releases/download/{RELEASE_TAG}/{filename}"
     print("Downloading official makerom:", filename, flush=True)
-    with urllib.request.urlopen(url, timeout=60) as response:
-        archive = response.read(32 << 20)
+    archive = None
+    last_error = None
+    # GitHub release downloads can hit transient DNS/TLS failures on hosted runners.
+    # Retry the network request, but always enforce the pinned SHA256 below.
+    for attempt in range(1, 7):
+        try:
+            request = urllib.request.Request(
+                url,
+                headers={"User-Agent": "3dii-u-mac-builder/1.0"},
+            )
+            with urllib.request.urlopen(request, timeout=90) as response:
+                archive = response.read(32 << 20)
+            break
+        except (urllib.error.URLError, TimeoutError, OSError) as error:
+            last_error = error
+            print(f"makerom download attempt {attempt}/6 failed: {error}", flush=True)
+            if attempt < 6:
+                time.sleep(min(5 * attempt, 25))
+    if archive is None:
+        raise SystemExit(f"could not download makerom after 6 attempts: {last_error}")
     if hashlib.sha256(archive).hexdigest() != expected:
         raise SystemExit("makerom archive checksum mismatch; refusing to install it")
     with zipfile.ZipFile(io.BytesIO(archive)) as bundle:
