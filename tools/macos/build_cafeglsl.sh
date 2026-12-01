@@ -36,6 +36,50 @@ if ! git -C "$SOURCE" -c core.autocrlf=false apply --reverse --check "$PATCH" >/
     git -C "$SOURCE" -c core.autocrlf=false apply "$PATCH"
 fi
 
+# CafeGLSL temporarily undefines __cplusplus around Mesa C headers. Apple Clang's
+# stddef.h still needs the compiler's C++ mode to declare wchar_t correctly, so
+# preserve the builtin macro on macOS while retaining the upstream workaround
+# on other host platforms.
+python3 - "$SOURCE/cafecompiler/cafe_glsl_compiler.cpp" <<'PY'
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+source = path.read_text()
+old = """#define __cplusplusTMP __cplusplus
+#undef __cplusplus
+extern "C"
+"""
+new = """#define __cplusplusTMP __cplusplus
+#if !defined(__APPLE__)
+#undef __cplusplus
+#endif
+extern "C"
+"""
+if old not in source:
+    if "#if !defined(__APPLE__)\\n#undef __cplusplus" not in source:
+        raise SystemExit("CafeGLSL Apple Clang compatibility patch did not match source")
+else:
+    source = source.replace(old, new, 1)
+
+old_restore = """#define __cplusplus 201703L
+
+#include "gallium/drivers/r600/sfn/sfn_nir.h"
+"""
+new_restore = """#if !defined(__APPLE__)
+#define __cplusplus 201703L
+#endif
+
+#include "gallium/drivers/r600/sfn/sfn_nir.h"
+"""
+if old_restore in source:
+    source = source.replace(old_restore, new_restore, 1)
+elif "#if !defined(__APPLE__)\\n#define __cplusplus 201703L" not in source:
+    raise SystemExit("CafeGLSL Apple Clang restore patch did not match source")
+
+path.write_text(source)
+PY
+
 if [[ ! -x "$VENV/bin/meson" || ! -x "$VENV/bin/ninja" ]]; then
     python3 -m venv "$VENV"
     "$VENV/bin/python" -m pip install --upgrade pip
