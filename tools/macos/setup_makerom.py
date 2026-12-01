@@ -9,6 +9,7 @@ import urllib.request
 import zipfile
 
 VERSION = "v0.19.0"
+RELEASE_TAG = "makerom-v0.19.0"
 ASSETS = {
     "arm64": ("makerom-v0.19.0-macos_arm64.zip", "ea222647bf362d1aa0d8b7570dc65e7968ce6b3d7b103e9cc815a99698d930e0"),
     "x86_64": ("makerom-v0.19.0-macos_x86_64.zip", "a52563e5549cd2dd84e9b8d1cb0d1fdf15ea9bd0f6241e2e178fe4e4bf3a9277"),
@@ -22,7 +23,7 @@ def main():
     if arch not in ASSETS:
         raise SystemExit("makerom has no pinned macOS build for " + machine)
     filename, expected = ASSETS[arch]
-    url = f"https://github.com/3DSGuy/Project_CTR/releases/download/{VERSION}/{filename}"
+    url = f"https://github.com/3DSGuy/Project_CTR/releases/download/{RELEASE_TAG}/{filename}"
     print("Downloading official makerom:", filename, flush=True)
     with urllib.request.urlopen(url, timeout=60) as response:
         archive = response.read(32 << 20)
