@@ -54,9 +54,9 @@ else
         -Db_lundef=false -Dglx=disabled -Degl=disabled -Dplatforms= \
         -Dllvm=disabled -Dzstd=disabled --buildtype=release
 fi
-ninja -C "$BUILD" -j "$JOBS" cafecompiler/glslcompiler
+ninja -C "$BUILD" -j "$JOBS" cafecompiler/glslcompiler.elf
 
-compiler="$BUILD/cafecompiler/glslcompiler"
+compiler="$BUILD/cafecompiler/glslcompiler.elf"
 if [[ ! -x "$compiler" ]]; then
     echo "CafeGLSL build completed without the expected compiler: $compiler" >&2
     exit 1
