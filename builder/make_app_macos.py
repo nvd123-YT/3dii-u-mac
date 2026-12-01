@@ -48,6 +48,7 @@ def build_native_tools():
             or not (SDK / "wut/lib").is_dir()
             or not (SDK / "tools/bin/elf2rpl").is_file()):
         raise SystemExit("Missing native devkitPro Wii U SDK. Install devkitPro pacman, wiiu-dev and wut-tools.")
+    checked([sys.executable, str(ROOT / "tools/macos/setup_wiiu_deps.py")])
     checked(["bash", str(ROOT / "tools/macos/build_cafeglsl.sh")])
     checked([sys.executable, str(ROOT / "tools/macos/setup_makerom.py")])
     sys.path.insert(0, str(HERE))
