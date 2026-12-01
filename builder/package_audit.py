@@ -14,6 +14,11 @@ def inventory(root, folders):
                 continue
             if rel.parent.as_posix() == 'tools' and path.name.startswith('console_'):
                 continue
+            # shadergen materializes per-title profile metadata while packaging;
+            # it is generated build output, not a source-tree file to compare.
+            if (rel.name == 'profile.txt' and
+                    rel.parent.as_posix().startswith('third_party/3dsrecomp/games/')):
+                continue
             result.add(rel.as_posix())
     return result
 
