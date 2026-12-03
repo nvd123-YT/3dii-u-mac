@@ -1,0 +1,5 @@
+PySide6-Essentials==6.11.3
+pyinstaller
+pyctr
+pycryptodome
+cryptography

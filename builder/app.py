@@ -7,15 +7,27 @@ import json
 import os
 import runpy
 import sys
+import traceback
 
 FROZEN = getattr(sys, 'frozen', False)
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
+def bundle_root():
+    """The writable-independent resource root for the frozen app on each platform."""
+    executable_dir = os.path.dirname(os.path.abspath(sys.executable))
+    if sys.platform == 'darwin':
+        return os.path.join(os.path.dirname(executable_dir), 'Resources')
+    return executable_dir
+
+
 def find_root():
-    """the build engine: this source tree, the standalone app's own engine/ folder (make_app.py), or else the 3DS-WiiU-Recomp folder it sits in"""
+    """The source tree, a bundled engine, or the repository folder containing this app."""
     if not FROZEN:
         return os.path.dirname(HERE)
+    resources = bundle_root()
+    if os.path.isfile(os.path.join(resources, 'engine', 'tools', 'win', 'build3ds.py')):
+        return os.path.join(resources, 'engine')
     d = os.path.dirname(os.path.abspath(sys.executable))
     if os.path.isfile(os.path.join(d, 'engine', 'tools', 'win', 'build3ds.py')):
         return os.path.join(d, 'engine')
@@ -98,7 +110,8 @@ def fresh_cache(engine, work):
 def chosen_build():
     """the folder the player chose for building games (the window's settings, gui.py's settings_file), if it is still there"""
     try:
-        with open(os.path.join(os.environ.get('APPDATA') or HERE, '3Dii U Builder', 'settings.json'), encoding='utf-8') as f:
+        settings_root = os.environ.get('APPDATA') or (os.path.join(os.path.expanduser('~'), 'Library', 'Application Support') if sys.platform == 'darwin' else HERE)
+        with open(os.path.join(settings_root, '3Dii U Builder', 'settings.json'), encoding='utf-8') as f:
             p = json.load(f).get('build_folder') or ''
         return p if os.path.isdir(p) else ''
     except (OSError, ValueError, AttributeError):
@@ -108,12 +121,12 @@ def chosen_build():
 def use_engine(root):
     """With its own engine the app brings its toolchain too, and builds in a folder of the user's: its own folder may be read-only."""
     if root and os.path.basename(root) == 'engine':
-        base = os.environ.get('LOCALAPPDATA') or os.path.join(os.path.expanduser('~'), '.local', 'share')
+        base = os.environ.get('LOCALAPPDATA') or (os.path.join(os.path.expanduser('~'), 'Library', 'Application Support') if sys.platform == 'darwin' else os.path.join(os.path.expanduser('~'), '.local', 'share'))
         work = os.environ.setdefault('THREEDII_WORK', os.path.join(base, '3Dii U Builder'))
         os.environ.setdefault('THREEDII_BUILD', chosen_build() or work)  # the big build files, pipeline.BUILD
         root = short_path(root, work)
         os.environ.setdefault('THREEDII_DEVKITPRO', os.path.join(root, 'devkitpro').replace('\\', '/'))
-        os.environ.setdefault('THREEDII_SHADERGEN', os.path.join(root, 'bin', 'shadergen.exe'))
+        os.environ.setdefault('THREEDII_SHADERGEN', os.path.join(root, 'bin', 'shadergen' + ('.exe' if os.name == 'nt' else '')))
     os.environ.setdefault('THREEDII_ROOT', root)  # pipeline.py reads these, and the build's own processes inherit them
 
 
@@ -185,7 +198,7 @@ def unpacked_whole():
     in ways no tester can read. make_app.py writes down how many files the app has; fewer here means some never arrived."""
     if not FROZEN:
         return True
-    app = os.path.dirname(os.path.abspath(sys.executable))
+    app = bundle_root()
     try:
         with open(os.path.join(app, '_internal', 'files.txt')) as f:
             want = int(f.read())
@@ -197,7 +210,7 @@ def unpacked_whole():
 def one_version():
     """A new app unzipped over an older one, or its .exe copied into the old folder, runs the new build steps on the old engine, and fails in
     ways no tester can read (a tester's Bloo Kid 2, 2026-11-11). make_app.py gives the app and its engine the same stamp."""
-    app = os.path.dirname(os.path.abspath(sys.executable))
+    app = bundle_root()
     if not FROZEN or not os.path.isdir(os.path.join(app, 'engine')):
         return True
     try:
@@ -207,10 +220,8 @@ def one_version():
         return False
 
 
-MISSING = ('Some of its files are missing.\n\nUnzip the whole zip again, into a short folder such as C:\\Games: Windows can\'t unzip into deep '
-           'folders and skips files there. If it happens again, check whether your antivirus removed any of them.')
-MIXED = ('This folder holds parts of two versions of the app.\n\nDelete the folder, then unzip the whole new zip into an empty one: don\'t unzip '
-         'a new version over an old one. Your games and settings are kept elsewhere and stay.')
+MISSING = ('Some app files are missing.\n\nReinstall the complete app from its original ZIP or DMG. Do not copy only the executable or remove files from inside the app bundle.')
+MIXED = ('This app bundle holds parts of two versions.\n\nRemove the old app, then copy the complete new app from its original ZIP or DMG. Your games and settings are stored separately and will stay.')
 DAMAGED = ('The downloaded update is damaged, so it was set aside.\n\nStart 3Dii U Builder again: the version you had opens, and can download '
            'the update afresh.')
 
@@ -230,6 +241,10 @@ def cannot_start(why=MISSING):
 
 
 def main():
+    print('3Dii U Builder startup', flush=True)
+    print(f'Python executable: {sys.executable}', flush=True)
+    print(f'Frozen: {FROZEN}; platform: {sys.platform}', flush=True)
+    print(f'Bundle resources: {bundle_root()}', flush=True)
     hand_over()
     use_engine(find_root())
     while len(sys.argv) > 1 and sys.argv[1] in PYTHON_FLAGS:
@@ -260,5 +275,40 @@ def main():
         sys.exit(gui.run())
 
 
+def launch():
+    # Windowed macOS apps have no Terminal attached. Preserve startup output and
+    # Python tracebacks in a stable user-writable location instead of silently
+    # disappearing when an import, Qt plugin, or QML file fails.
+    log = None
+    if FROZEN and sys.platform == 'darwin':
+        folder = os.path.join(os.path.expanduser('~'), 'Library', 'Logs', '3Dii U Builder')
+        os.makedirs(folder, exist_ok=True)
+        path = os.path.join(folder, 'startup.log')
+        log = open(path, 'a', encoding='utf-8', buffering=1)
+        sys.stdout = log
+        sys.stderr = log
+        try:
+            import faulthandler
+            faulthandler.enable(file=log, all_threads=True)
+        except Exception:
+            traceback.print_exc(file=log)
+        print('\\n--- New launch ---', flush=True)
+    try:
+        main()
+    except BaseException:
+        traceback.print_exc()
+        if log:
+            log.flush()
+            message = '3Dii U Builder could not start. Its startup log is at ~/Library/Logs/3Dii U Builder/startup.log'
+            try:
+                import subprocess
+                subprocess.run(['/usr/bin/osascript', '-e',
+                                'display dialog ' + __import__('json').dumps(message) + ' buttons {"OK"} with icon stop'],
+                               stdout=subprocess.DEVNULL, stderr=log, timeout=10)
+            except Exception:
+                traceback.print_exc(file=log)
+        raise
+
+
 if __name__ == '__main__':
-    main()
+    launch()

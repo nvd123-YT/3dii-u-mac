@@ -74,7 +74,8 @@ def bundled(root):
             if name.lower() not in NAMES + DUMP_NAMES and not name.lower().endswith(DUMP_EXTENSIONS):
                 continue
             relative = os.path.relpath(path, root).replace('\\', '/').lower()
-            approved = PUBLIC_ARCHIVES.get(relative)
+            approved = next((digest for approved_path, digest in PUBLIC_ARCHIVES.items()
+                             if relative == approved_path or relative.endswith('/' + approved_path)), None)
             if approved:
                 with open(path, 'rb') as source:
                     if hashlib.sha256(source.read()).hexdigest() == approved: continue

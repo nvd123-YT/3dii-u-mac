@@ -92,7 +92,7 @@ HELP = {
 
 # ---- settings, the PC's drives, and words for what was chosen
 def settings_file():
-    base = os.environ.get('APPDATA') if WIN else os.path.join(os.path.expanduser('~'), '.config')
+    base = os.environ.get('APPDATA') if WIN else os.path.join(os.path.expanduser('~'), 'Library', 'Application Support') if sys.platform == 'darwin' else os.path.join(os.path.expanduser('~'), '.config')
     return os.path.join(base or HERE, APP, 'settings.json')
 
 
@@ -225,7 +225,7 @@ def fetch_compat(opener=None):
 def private(text):
     """a text to share (an issue on GitHub): the user's own folder named by its variable, not by its path"""
     home = os.path.expanduser('~')
-    return text.replace(home, '%USERPROFILE%') if home and home != '~' else text
+    return text.replace(home, '~' if sys.platform == 'darwin' else '%USERPROFILE%') if home and home != '~' else text
 
 
 def emulator_folders(everywhere=True):
@@ -233,7 +233,7 @@ def emulator_folders(everywhere=True):
     then (everywhere) any folder a few levels down in Downloads, Desktop and Documents, whatever its name: a portable emulator's user folder,
     or a copy of one. A Miitopia built without them stopped on the console, the files being in such a copy in Downloads (Nov 9)."""
     home = os.path.expanduser('~')
-    base = os.environ.get('APPDATA', '') if WIN else os.path.join(home, '.local', 'share')
+    base = os.environ.get('APPDATA', '') if WIN else os.path.join(home, 'Library', 'Application Support') if sys.platform == 'darwin' else os.path.join(home, '.local', 'share')
     names = ('Azahar', 'Citra', 'Lime3DS') if WIN else ('azahar-emu', 'citra-emu', 'lime3ds-emu')
     found = [p for p in (os.path.join(base, n) for n in names) if dumps.nand_titles(p)]
     if not everywhere:
@@ -2058,6 +2058,10 @@ class App(QObject):
 
     def check_update(self, asked):
         """asked: the person pressed Check for updates, so a release that failed to start here before is offered again"""
+        if sys.platform == 'darwin':
+            if asked:
+                self.tell('macOS updates', 'Install updates by downloading the newest 3Dii U Builder DMG and replacing this app. Your games, saves and settings stay in Application Support.', 'info')
+            return
         if self._s['updateState'] in ('downloading', 'unpacking', 'ready', 'restarting'):
             return  # the About line says what is under way
         if self.check_job and self.check_job.is_alive():
@@ -2078,6 +2082,9 @@ class App(QObject):
     @Slot()
     def startUpdate(self):
         """Update, or Try again: the whole update, which also clears a failed mark left on that release"""
+        if sys.platform == 'darwin':
+            self.tell('macOS updates', 'Download and install the newest DMG to update 3Dii U Builder. Your games, saves and settings stay.', 'info')
+            return
         if self._s['updateState'] not in ('available', 'failed') or (self.update_job and self.update_job.is_alive()):
             return
         if not self.release:  # a version made ready before this start, whose restart failed: find its release again
@@ -2201,8 +2208,7 @@ class App(QObject):
                           'Choose the .base.json saved beside the exact full WUP installed on the Wii U.', 'warn')
                 return
         if not self._s['rootOk']:
-            self.tell('The build engine is missing', 'The engine folder next to 3Dii U Builder.exe holds the recompiler and its toolchain. Copy the '
-                                                     'whole 3Dii U Builder folder again, engine folder included.', 'error')
+            self.tell('The build engine is missing', 'The app bundle is missing its recompiler or Wii U toolchain. Reinstall the complete 3Dii U Builder app from its original download.', 'error')
             return
         if self._s['outputFormat'] != 'homebrew' and not otp_ok(self.st.get('otp', '')):
             self.tell('otp.bin is missing', 'Choose your Wii U\'s otp.bin: it should be exactly 1024 bytes.', 'warn')
@@ -2518,6 +2524,10 @@ def create(argv=None):
     state = App()
     qt.applicationStateChanged.connect(state.came_back)
     engine = QQmlApplicationEngine()
+    def report_qml_warnings(warnings):
+        for warning in warnings:
+            print(f'QML startup warning: {warning.toString()}', file=sys.stderr, flush=True)
+    engine.warnings.connect(report_qml_warnings)
     engine.rootContext().setContextProperty('app', state)
     engine.rootContext().setContextProperty('T', theme())
     engine.rootContext().setContextProperty('appIcon', png_url(draw_icon(512)))  # the rail shows it at 162: 512 stays sharp up to a 4K window
@@ -2536,7 +2546,7 @@ def create(argv=None):
 def run():
     qt, engine, state = create()
     if not engine.rootObjects():
-        return 1
+        raise RuntimeError('Qt Quick could not load either window. See the QML startup warnings above.')
     win = engine.rootObjects()[0]  # loaded hidden, so a check can load it without showing it
     place(win)
     win.show()
